@@ -1,0 +1,89 @@
+cabal-version:      3.14
+name:               AFP
+
+version:            0.1.0.0
+
+author:             René Thiemann
+
+category:           Development
+build-type:         Simple
+
+common warnings
+
+executable Demo10
+    import:           warnings
+
+    main-is:          Demo10.hs
+    
+    other-modules: 
+       Demo10_Logger
+      
+    ghc-options: 
+      -O2
+      -threaded
+      -Wall 
+      -Wno-incomplete-patterns 
+      -Wno-incomplete-uni-patterns 
+      -Wno-unused-matches
+      -Wno-unused-top-binds
+      -Wno-missing-signatures
+      -Wno-name-shadowing
+      -Wno-deprecations
+      -Wno-unused-do-bind
+      
+    default-extensions:
+      ExplicitForAll, 
+      RankNTypes,
+      ScopedTypeVariables,
+      FlexibleContexts,
+      GeneralizedNewtypeDeriving
+
+    build-depends:    base >=4.18
+       , time
+       , deepseq
+       , random
+       , parallel
+
+    hs-source-dirs:   src
+
+    default-language: Haskell2010
+
+executable Exercise10
+    import:           warnings
+
+    main-is:          Exercise10.hs
+    
+    other-modules: 
+      
+    ghc-options: 
+      -O2
+      -threaded
+      -Wall 
+      -Wno-incomplete-patterns 
+      -Wno-incomplete-uni-patterns 
+      -Wno-unused-matches
+      -Wno-unused-top-binds
+      -Wno-missing-signatures
+      -Wno-name-shadowing
+      -Wno-deprecations
+      -Wno-unused-do-bind
+      
+    default-extensions:
+      ExplicitForAll, 
+      RankNTypes,
+      ScopedTypeVariables,
+      FlexibleContexts,
+      GeneralizedNewtypeDeriving
+
+    build-depends:    base >=4.19
+       , time
+       , deepseq
+       , random
+       , parallel
+       , containers
+       , async
+       , bytestring
+
+    hs-source-dirs:   src
+
+    default-language: Haskell2010
