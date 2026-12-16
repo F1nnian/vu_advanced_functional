@@ -147,7 +147,7 @@ merge (x : xs) (y : ys) =
 - hybridSort 4 cores: 4.08s
 
 - dividing into nc equal chunks only spawns nc sparks and splits work evenly among the cores and therefore makes hybridSort faster
-- on 1 core as fast as qsortSeq, showing that the sequential overhead of chunking and merging is negligible
+- on 1 core as fast as qsortSeq, showing that the sequential overhead of chunking and merging doesnt matter
 - list traversal in splitList and merging remain sequential on the main thread, so speedup is not 4x
 -}
 
@@ -196,22 +196,45 @@ parseInt s = case BSC.readInt s of
 
 - parListInput does not improve over seqInput because readFile and lines still run sequentially with heavy String/Char heap allocations, and spawning 5M sparks adds large overhead
 - switching to strict ByteString and BSC.readInt removes String allocation, already giving a huge speedup on 1 core
-- parallelizing BSC.lines and parseInt over nc coarse chunks speeds up 2 cores (0.56s -> 0.42s), but plateaus at 4 cores because of sequential disk reading (BSC.hGetContents), concat
+- parallelizing BSC.lines and parseInt over nc chunks speeds up 2 cores, but plateaus at 4 cores because of sequential disk reading (BSC.hGetContents) and concat
 -}
 
 {- Task 3 -}
 
-data CMap a b = Undefined
+data CMap a b = CMap (MVar (M.Map a b))
 
 empty :: IO (CMap a b)
-empty = undefined
+empty = CMap <$> newMVar M.empty
 
 -- note that the modified map is not returned
+-- insert :: (Ord a) => CMap a b -> a -> b -> IO ()
+-- insert (CMap m) k v = do
+--   mp <- takeMVar m
+--   putMVar m (M.insert k v mp)
+
+-- countermeasures
 insert :: (Ord a) => CMap a b -> a -> b -> IO ()
-insert = undefined
+insert (CMap m) k v = do
+  mp <- takeMVar m
+  putMVar m $! M.insert k v mp
 
 lookup :: (Ord a) => CMap a b -> a -> IO (Maybe b)
-lookup = undefined
+lookup (CMap m) k = do
+  mp <- takeMVar m
+  putMVar m mp
+  return (M.lookup k mp)
+
+{-     elems per thread, cost per element, number of threads
+- cmap 1000 100000 100 (2 cores): 2.54s total / 1.63s elapsed | 29 MiB memory
+- cmap 10000 1 500 lazy insert (2 cores): 33.92s total / 40.71s elapsed | 891 MiB memory
+- cmap 10000 1 500 strict insert (2 cores): 28.52s total / 35.38s elapsed | 26 MiB memory
+
+- in lookup, reading the immutable map snapshot from the MVar and immediately putting it back releases the lock early before performing the tree lookup (O(log n))
+- for high element computation cost, forcing fx with seq before calling insert lets threads compute sums in parallel without holding the MVar -> clear speedup across 2 cores
+- for many cheap elements, passing an unforced (M.insert k v mp) to putMVar only stores an unevaluated thunk -> great amount of nested thunks even though there are only 10,500 distinct keys -> inflates memory usage to 891 MiB
+- countermeasure: forcing the map update to WHNF evaluates the update (O(log n)) immediately because Data.Map.Strict has a strict spine and WHNF-strict keys/values and inputs are already evaluated beforehand (fx `seq` ...), WHNF leaves the map completely evaluated (same effect as force, without traversing the whole map on every insert (O(n))) -> greatly reduced memory usage
+- for cheap computation cost, elapsed time stays higher than total time because threads do almost no parallel work outside the critical section
+-}
 
 -- testing program
 mainCMapTest n ms th = do
